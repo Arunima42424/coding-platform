@@ -1,0 +1,47 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Register - Interndesire</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="container">
+    <div class="card" style="max-width:480px;margin:40px auto;">
+      <h2>Register</h2>
+      <input id="name" placeholder="Full name" />
+      <input id="email" placeholder="Email (will be your username)" />
+      <input id="password" type="password" placeholder="Password" />
+      <button id="regBtn" class="btn btn-primary">Register</button>
+      <p style="margin-top:12px;">Already have account? <a href="login.html">Login</a></p>
+    </div>
+  </main>
+
+  <script>
+    document.getElementById('regBtn').onclick = async () => {
+      const name = document.getElementById('name').value.trim();
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      if (!name || !email || !password) return alert('Fill fields');
+
+      try {
+        const res = await fetch('/api/api.php?action=register', {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ fullName: name, username: email, email, password })
+        });
+        const json = await res.json();
+        if (json.success) {
+          alert('Registered! Please login.');
+          window.location.href = 'login.html';
+        } else {
+          alert(json.message || 'Register failed');
+        }
+      } catch(e) {
+        alert('Network error');
+      }
+    };
+  </script>
+</body>
+</html>

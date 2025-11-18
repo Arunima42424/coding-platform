@@ -1,0 +1,249 @@
+<?php 
+header("Access-Control-Allow-Origin: *"); 
+header("Content-Type: application/json"); 
+ 
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') { 
+    http_response_code(405); 
+    echo json_encode(["error" => "Only POST requests are allowed."]); 
+    exit; 
+} 
+ 
+$code = $_POST['code'] ?? ''; 
+$language = $_POST['language'] ?? 'python'; 
+$testCasesJson = $_POST['test_cases'] ?? '[]'; 
+$testCases = json_decode($testCasesJson, true); 
+ 
+$languageMap = [ 
+    'python'     => 'python3', 
+    'cpp'        => 'cpp', 
+    'c'          => 'c', 
+    'javascript' => 'javascript', 
+    'java'       => 'java' 
+]; 
+ 
+$extensionMap = [ 
+    'python'     => 'py', 
+    'cpp'        => 'cpp', 
+    'c'          => 'c', 
+    'javascript' => 'js', 
+    'java'       => 'java' 
+]; 
+ 
+// ✅ Boilerplate templates for each language 
+$boilerplateMap = [ 
+    'python' => <<<PY 
+def main(): 
+    # Your code here 
+    pass 
+ 
+if name == "main": 
+    main() 
+PY 
+    , 
+    'cpp' => <<<CPP 
+#include <bits/stdc++.h> 
+using namespace std; 
+ 
+int main() { 
+    ios::sync_with_stdio(false); 
+    cin.tie(nullptr); 
+ 
+    // Your code here 
+ 
+    return 0; 
+} 
+CPP 
+    , 
+    'c' => <<<C 
+#include <stdio.h> 
+ 
+int main() { 
+    // Your code here 
+ 
+    return 0; 
+} 
+C 
+    , 
+    'javascript' => <<<JS 
+function main() { 
+    // Your code here 
+} 
+ 
+main(); 
+JS 
+    , 
+    'java' => <<<JAVA 
+public class Main { 
+    public static void main(String[] args) { 
+        // Your code here 
+    } 
+} 
+JAVA 
+]; 
+ 
+// Check if language supported 
+if (!array_key_exists($language, $languageMap)) { 
+    http_response_code(400); 
+    echo json_encode(["error" => "Unsupported language."]); 
+    exit; 
+} 
+ 
+$runtime     = $languageMap[$language]; 
+$ext         = $extensionMap[$language]; 
+$boilerplate = $boilerplateMap[$language]; 
+ 
+// ✅ Auto-fill boilerplate if code is empty 
+if (empty(trim($code))) { 
+    $code = $boilerplate; 
+} 
+ 
+// Auto-wrap Java code if no class is defined 
+if ($language === 'java') { 
+    if (!preg_match('/class\s+\w+/', $code)) { 
+        $code = <<<JAVA 
+public class Main { 
+    public static void main(String[] args) { 
+        $code 
+    } 
+} 
+JAVA; 
+    } else { 
+        $code = preg_replace('/public\s+class\s+\w+/', 'public class Main', $code); 
+    } 
+} 
+ 
+// ===== Normalization Functions ===== 
+function normalizeInput($input) { 
+    $input = trim($input); 
+    $input = str_replace(["\r\n", "\r"], "\n", $input); 
+ 
+    $lines = explode("\n", $input); 
+    $normalizedLines = []; 
+ 
+    foreach ($lines as $line) { 
+        $line = trim($line); 
+ 
+        if (preg_match('/^\[.*\]$/', $line)) { 
+            $line = str_replace([',', '[', ']'], [' ', '', ''], $line); 
+        } 
+ 
+        $line = preg_replace('/\s+/', ' ', $line); 
+        $normalizedLines[] = $line; 
+    } 
+ 
+    return implode("\n", $normalizedLines); 
+} 
+ 
+function normalizeOutput($output) { 
+    $output = trim($output); 
+    if (preg_match('/^\[.*\]$/', $output)) { 
+        $output = str_replace([',', '[', ']'], [' ', '', ''], $output); 
+    } 
+    return preg_replace('/\s+/', ' ', $output); 
+} 
+ 
+function runWithInput($code, $ext, $runtime, $input) { 
+    $payload = json_encode([ 
+        "language" => $runtime, 
+        "version"  => "*", 
+        "files"    => [ 
+            ["name" => "Main.$ext", "content" => $code] 
+        ], 
+        "stdin"    => $input 
+    ]); 
+ 
+    $options = [ 
+        'http' => [ 
+            'method'  => 'POST', 
+            'header'  => [ 
+                "Content-Type: application/json", 
+                "Accept: application/json", 
+                "Content-Length: " . strlen($payload) 
+            ], 
+            'content' => $payload, 
+            'timeout' => 15 
+        ] 
+    ]; 
+ 
+    $context  = stream_context_create($options); 
+    $response = @file_get_contents("https://emkc.org/api/v2/piston/execute", false, $context); 
+ 
+    if ($response === false) { 
+        return ["error" => "Execution failed"]; 
+    } 
+ 
+    $result = json_decode($response, true); 
+    return [ 
+        "stdout" => trim($result['run']['stdout'] ?? ''), 
+        "stderr" => trim($result['run']['stderr'] ?? ''), 
+        "time"   => $result['run']['time'] ?? null, 
+        "signal" => $result['run']['signal'] ?? null 
+    ]; 
+} 
+ 
+// ===== Execution ===== 
+if (is_array($testCases) && count($testCases) > 0) { 
+    $results     = []; 
+    $passed      = 0; 
+    $total       = count($testCases); 
+    $finalOutput = ''; 
+    $finalError  = ''; 
+    $totalTime   = 0; 
+ 
+    foreach ($testCases as $tc) { 
+        $input    = normalizeInput($tc['input'] ?? ''); 
+        $expected = trim($tc['output'] ?? ''); 
+        $res      = runWithInput($code, $ext, $runtime, $input); 
+ 
+        $actual = trim($res['stdout'] ?? ''); 
+        $error  = trim($res['stderr'] ?? ''); 
+ 
+        $actualNormalized   = normalizeOutput($actual); 
+        $expectedOptions    = array_map('normalizeOutput', explode('or', $expected)); 
+ 
+        $res['input']    = $input; 
+        $res['expected'] = $expected; 
+        $res['actual']   = $actual; 
+        $res['passed']   = in_array($actualNormalized, $expectedOptions, true); 
+ 
+        if ($res['passed']) { 
+            $passed++; 
+        } 
+ 
+        $results[] = $res; 
+ 
+        $finalOutput .= "Input: $input\nExpected: $expected\nGot: $actual\n\n"; 
+        if ($error) { 
+            $finalError .= "Input: $input\n$error\n\n"; 
+        } 
+ 
+        if (isset($res['time'])) { 
+            $totalTime += $res['time']; 
+        } 
+    } 
+ 
+    echo json_encode([ 
+        "output"     => trim($finalOutput), 
+        "error"      => trim($finalError), 
+        "time"       => round($totalTime, 3), 
+        "passed"     => $passed, 
+        "total"      => $total, 
+        "test_cases" => $results, 
+        "language"   => $language, 
+        "code"       => $code, 
+        "boilerplate"=> $boilerplate 
+    ]); 
+} else { 
+    $stdin = normalizeInput($_POST['stdin'] ?? ''); 
+    $res   = runWithInput($code, $ext, $runtime, $stdin); 
+ 
+    echo json_encode([ 
+        "output"     => trim($res['stdout']), 
+        "error"      => trim($res['stderr']), 
+        "time"       => $res['time'], 
+        "language"   => $language, 
+        "code"       => $code, 
+        "boilerplate"=> $boilerplate 
+    ]); 
+} 
+?>

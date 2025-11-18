@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Interndesire - Coding Platform</title>
+  <link rel="stylesheet" href="STYLE.css" />
+</head>
+<body>
+  <header>
+    <h1>Interndesire</h1>
+    <nav>
+
+      <!-- Replace your existing Login and Register buttons with this -->
+<div class="profile-menu">
+  <div class="profile-icon" onclick="toggleMenu()">
+    <img src="https://cdn-icons-png.flaticon.com/512/3135/3135715.png" alt="User" />
+  </div>
+  <div class="dropdown-menu" id="dropdownMenu">
+    <a href="login.html">Login</a>
+    <a href="register.html">Register</a>
+  </div>
+</div>
+
+    </nav>
+  </header>
+
+  <!-- Carousel -->
+  <section class="carousel">
+    <div class="slides">
+      <div class="slide active">🚀 Upcoming Challenge: DSA Marathon - Oct 20</div>
+      <div class="slide">🧩 Update: New Maths & Logic problems added!</div>
+      <div class="slide">🏭 Industrial Challenge: AI-based Traffic Routing</div>
+    </div>
+    <button class="prev">&#10094;</button>
+    <button class="next">&#10095;</button>
+  </section>
+
+  <!-- Problem Categories -->
+  <section class="categories">
+    <h2>Problem Categories</h2>
+    <div class="card-container">
+      <div class="card dsa">
+        <h3>DSA Challenges</h3>
+        <p>Practice Data Structures & Algorithms problems to sharpen your logic.</p>
+        <button class="explore-btn" data-category="dsa">Explore</button>
+      </div>
+      <div class="card maths">
+        <h3>Maths Problems</h3>
+        <p>Level up your quantitative and mathematical reasoning skills.</p>
+        <button class="explore-btn" data-category="maths">Explore</button>
+      </div>
+      <div class="card industrial">
+        <h3>Industrial Challenges</h3>
+        <p>Apply algorithms to real-world systems and industrial use cases.</p>
+        <button  class="explore-btn" data-category="industrial"></button>Explore</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Profile Modal -->
+  <div id="profileModal" class="modal">
+    <div class="modal-content">
+      <span class="close" id="closeProfile">&times;</span>
+      <h2>👤 My Profile</h2>
+      <p><strong>Name:</strong> <span id="profName"></span></p>
+      <p><strong>Email:</strong> <span id="profEmail"></span></p>
+      <p><strong>Member Since:</strong> <span id="profDate"></span></p>
+    </div>
+  </div>
+
+  <!-- Login & Register Modals -->
+  <div id="loginModal" class="modal">
+    <div class="modal-content">
+      <span class="close" id="closeLogin">&times;</span>
+      <h2>Login</h2>
+      <input type="text" id="loginEmail" placeholder="Email" />
+      <input type="password" id="loginPassword" placeholder="Password" />
+      <button onclick="login()">Login</button>
+    </div>
+  </div>
+
+  <div id="registerModal" class="modal">
+    <div class="modal-content">
+      <span class="close" id="closeRegister">&times;</span>
+      <h2>Register</h2>
+      <input type="text" id="regName" placeholder="Full Name" />
+      <input type="text" id="regEmail" placeholder="Email" />
+      <input type="password" id="regPassword" placeholder="Password" />
+      <button onclick="register()">Register</button>
+    </div>
+  </div>
+
+  <footer>
+    <p>© 2025 Interndesire | Learn • Code • Innovate</p>
+  </footer>
+
+  <script src="SCRIPT.js"></script>
+</body>
+</html>

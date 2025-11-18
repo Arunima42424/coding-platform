@@ -1,0 +1,168 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Dashboard - Interndesire</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .dashboard { display:flex; gap:18px; padding:100px 30px; }
+    .left { width:35%; }
+    .right { flex:1; display:flex; flex-direction:column; gap:12px; }
+    .problem-list .problem-item { cursor:pointer; padding:12px; border-radius:8px; background:#fff; margin-bottom:10px; }
+    #editor { height: 360px; border-radius:8px; overflow:hidden; }
+    .submit-row { display:flex; gap:10px; align-items:center; }
+    @media (max-width:900px){ .dashboard{flex-direction:column} .left{width:100%} }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Interndesire</h1>
+    <div class="profile-menu" style="margin-right:20px;">
+      <div class="profile-icon" onclick="toggleMenu()">
+        <img src="https://cdn-icons-png.flaticon.com/512/3135/3135715.png" style="width:28px;height:28px;border-radius:50%" alt="user">
+      </div>
+      <div class="dropdown" id="dropdownMenu" style="display:none;"></div>
+    </div>
+  </header>
+
+  <div class="dashboard">
+    <div class="left">
+      <div class="card">
+        <h3>Problems</h3>
+        <div id="problemList" class="problem-list" style="margin-top:12px;"></div>
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="card">
+        <h3 id="problemTitle">Select a problem</h3>
+        <p id="problemDesc">Problem description will appear here.</p>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;gap:10px;align-items:center;">
+          <label for="languageSelect">Language:</label>
+          <select id="languageSelect" style="width:150px;">
+            <option>python</option>
+            <option>c</option>
+            <option>cpp</option>
+            <option>javascript</option>
+          </select>
+        </div>
+
+        <div id="editor"># Write your code here</div>
+
+        <div class="submit-row" style="margin-top:8px;">
+          <button id="runBtn" class="btn btn-primary">Submit</button>
+          <span id="submitStatus"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ace -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.15.2/ace.js"></script>
+  <script>
+    // simple client-side from earlier script.js behavior
+    // Load currentUser from localStorage and update dropdown
+    const AppUser = JSON.parse(localStorage.getItem('currentUser') || 'null');
+    const dropdown = document.getElementById('dropdownMenu');
+    function updateDrop() {
+      if (AppUser) {
+        dropdown.innerHTML = '<a href="#" id="openProfile">My Profile</a><a href="#" id="logout">Logout</a>';
+        document.getElementById('logout').onclick = () => { localStorage.removeItem('currentUser'); location.href='login.html'; };
+      } else {
+        dropdown.innerHTML = '<a href="login.html">Login</a><a href="register.html">Register</a>';
+      }
+    }
+    updateDrop();
+
+    // Problem loading
+    async function loadProblems() {
+      try {
+        const res = await fetch('/api/api.php?action=getProblems');
+        const problems = await res.json();
+        const list = document.getElementById('problemList');
+        list.innerHTML = '';
+        problems.forEach(p => {
+          const el = document.createElement('div');
+          el.className = 'problem-item';
+          el.innerHTML = `<strong>${p.title}</strong><div style="font-size:13px;color:#666">${p.category} • ${p.difficulty}</div>`;
+          el.onclick = () => showProblem(p);
+          list.appendChild(el);
+        });
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    let currentProblem = null;
+    function showProblem(p) {
+      currentProblem = p;
+      document.getElementById('problemTitle').textContent = p.title;
+      document.getElementById('problemDesc').textContent = p.description || 'No description';
+    }
+
+    // Ace editor setup
+    const editor = ace.edit("editor");
+    editor.setTheme("ace/theme/textmate");
+    editor.session.setMode("ace/mode/python");
+    editor.setOptions({fontSize: "13pt", showPrintMargin:false});
+
+    // language switch changes mode
+    document.getElementById('languageSelect').addEventListener('change', (e) => {
+      const lang = e.target.value;
+      const map = { python: 'python', javascript: 'javascript', c: 'c_cpp', cpp: 'c_cpp' };
+      editor.session.setMode("ace/mode/" + (map[lang] || 'text'));
+    });
+
+    document.getElementById('runBtn').onclick = async () => {
+      if (!AppUser) {
+        alert('Please login first');
+        window.location.href = '/public/login.html';
+        return;
+      }
+      if (!currentProblem) {
+        alert('Select a problem');
+        return;
+      }
+      const code = editor.getValue();
+      const language = document.getElementById('languageSelect').value;
+      document.getElementById('submitStatus').textContent = 'Submitting...';
+      try {
+        const res = await fetch('/api/api.php?action=submit', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ userId: AppUser.id, problemId: currentProblem.id, language, code })
+        });
+        const json = await res.json();
+        if (json.success) {
+          document.getElementById('submitStatus').textContent = 'Submitted (' + json.status + ')';
+        } else {
+          document.getElementById('submitStatus').textContent = 'Failed';
+        }
+      } catch(e) {
+        document.getElementById('submitStatus').textContent = 'Error';
+      }
+    };
+
+    loadProblems();
+
+    window.addEventListener("DOMContentLoaded", () => {
+    const params = new URLSearchParams(window.location.search);
+    const category = params.get("category");
+    
+    if (category) {
+        loadProblems().then(() => {
+            const categoryProblems = AppState.problems.filter(
+                (p) => p.category === category
+            );
+            displayProblems(categoryProblems);
+        });
+    }
+});
+
+  </script>
+</body>
+</html>
